@@ -1,0 +1,4 @@
+// The root file of the bigint package: the Arabic spellings of its modules.
+
+module big_integer { ar: أعداد_صحيحة_كبيرة };
+module limbs { ar: أطراف };
