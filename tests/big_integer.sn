@@ -1,7 +1,3 @@
-// اختبار: تفاضلي
-// أهداف: arm64-darwin,x86_64-linux
-// خروج: 0
-// نظير: tests/ar/math/big_integer.sn
 // bigint.big_integer: 2^256 and 50! in decimal; a product, a truncated
 // quotient and a remainder with the dividend's sign; the Euclidean
 // remainder; parsing and printing in bases 10 and 16 (with `_` separators),
@@ -10,6 +6,7 @@
 // numbers of up to 12 limbs, each checked by q·b + r = a and |r| < |b|
 // (which exercises the steps of long division), and two divisions whose
 // first quotient guess must be corrected by adding the divisor back.
+import std.debug.assert;
 import bigint.big_integer;
 import std.text.compare;
 
@@ -38,80 +35,128 @@ def random_big(seed: &mutable uint, limbs: uint, negative: bool): big_int {
     return big_from_bytes(&bytes, negative);
 }
 
-def main(): int {
+@@test
+def large_powers_and_factorials_are_exact(): unit {
     let two: big_int = big_from_uint(2);
     let p256: big_int = big_pow(&two, 256);
-    if (!is_text(&p256, "115792089237316195423570985008687907853269984665640564039457584007913129639936")) { return 1; };
-    if (big_bits(&p256) != 257) { return 2; };
+    assert(is_text(&p256, "115792089237316195423570985008687907853269984665640564039457584007913129639936"));
+    assert(big_bits(&p256) == 257);
     let fact: mutable big_int = big_from_uint(1);
     let k: mutable int = 2;
     while (k <= 50) { let f: big_int = big_from_int(k); fact := fact * f; k := k + 1; }
-    if (!is_text(&fact, "30414093201713378043612608166064768844377641568960512000000000000")) { return 3; };
+    assert(is_text(&fact, "30414093201713378043612608166064768844377641568960512000000000000"));
+}
 
+@@test
+def products_quotients_and_remainders(): unit {
     let a: big_int = big("123456789012345678901234567890123456789");
     let b: big_int = big("-987654321098765432109876543210");
     let product: big_int = a * b;
-    if (!is_text(&product, "-121932631137021795226185032733744855963362292333223746380111126352690")) { return 4; };
+    assert(is_text(&product, "-121932631137021795226185032733744855963362292333223746380111126352690"));
     let q: big_int = a / b;
     let r: big_int = a % b;
-    if (!is_text(&q, "-124999998") || !is_text(&r, "850308642085030864208626543209")) { return 5; };
+    assert(is_text(&q, "-124999998"));
+    assert(is_text(&r, "850308642085030864208626543209"));
     let minus_a: big_int = -a;
     let r2: big_int = minus_a % b;
-    if (!is_text(&r2, "-850308642085030864208626543209")) { return 6; };
+    assert(is_text(&r2, "-850308642085030864208626543209"));
     let e: big_int = big_rem_euclid(&minus_a, &b);
     let e_want: big_int = big_abs(&b) + r2;
-    if (!(e == e_want) || big_is_negative(&e)) { return 7; };
+    assert(e == e_want);
+    assert(!big_is_negative(&e));
     let back: big_int = q * b + r;
-    if (!(back == a)) { return 8; };
+    assert(back == a);
+}
 
+@@test
+def text_in_other_bases(): unit {
     let hex_text: string = "-dead_BEEF_0123456789abcdef";
     match parse_big_radix(&hex_text, 16) with
-    | option.none -> { return 9; }
+    | option.none -> { assert(false); }
     | option.some(v) -> {
         let printed: string = big_to_text_radix(&v, 16);
         let want_hex: string = "-deadbeef0123456789abcdef";
-        if (!texts_equal(&printed, &want_hex)) { return 10; };
+        assert(texts_equal(&printed, &want_hex));
     };
-    let bad: vector string = ["", "-", "12a", "_1", "1_", "1__2", "+"];
-    for t in &bad { match parse_big(t) with | option.some(_) -> { return 11; } | option.none -> {}; }
-    let zero: big_int = big("-0");
-    if (!big_is_zero(&zero) || big_is_negative(&zero) || !is_text(&zero, "0")) { return 12; };
+}
 
+@@test
+def malformed_text_is_rejected(): unit {
+    let bad: vector string = ["", "-", "12a", "_1", "1_", "1__2", "+"];
+    for t in &bad { match parse_big(t) with | option.some(_) -> { assert(false); } | option.none -> { }; }
+    let zero: big_int = big("-0");
+    assert(big_is_zero(&zero));
+    assert(!big_is_negative(&zero));
+    assert(is_text(&zero, "0"));
+}
+
+@@test
+def conversions_at_the_int_limits(): unit {
     let min: big_int = big_from_int(-9223372036854775807 - 1);
-    if (!is_text(&min, "-9223372036854775808")) { return 13; };
-    match big_to_int(&min) with | option.some(v) -> { if (v != -9223372036854775807 - 1) { return 14; }; } | option.none -> { return 15; };
+    assert(is_text(&min, "-9223372036854775808"));
+    match big_to_int(&min) with | option.some(v) -> { assert(v == -9223372036854775807 - 1); } | option.none -> { assert(false); };
     let one: big_int = big_from_uint(1);
     let below: big_int = min - one;
-    match big_to_int(&below) with | option.some(_) -> { return 16; } | option.none -> {};
+    match big_to_int(&below) with | option.some(_) -> { assert(false); } | option.none -> { };
     let max_u: big_int = big_from_uint(18446744073709551615);
-    match big_to_uint(&max_u) with | option.some(v) -> { if (v != 18446744073709551615) { return 17; }; } | option.none -> { return 18; };
+    match big_to_uint(&max_u) with | option.some(v) -> { assert(v == 18446744073709551615); } | option.none -> { assert(false); };
+}
+
+@@test
+def shifts(): unit {
+    let two: big_int = big_from_uint(2);
+    let one: big_int = big_from_uint(1);
 
     let shifted: big_int = big_shl(&one, 200);
     let mask: big_int = shifted - one;
-    if (!is_text(&mask, "1606938044258990275541962092341162602522202993782792835301375")) { return 19; };
+    assert(is_text(&mask, "1606938044258990275541962092341162602522202993782792835301375"));
     let down: big_int = big_shr(&shifted, 199);
-    if (!(down == two)) { return 20; };
+    assert(down == two);
+}
+
+@@test
+def greatest_common_divisor(): unit {
+    let two: big_int = big_from_uint(2);
     let g1: big_int = big_pow(&two, 100) * big_pow(&big_from_uint(3), 20);
     let g2: big_int = big_pow(&two, 60) * big_pow(&big_from_uint(3), 50) * big_from_uint(7);
     let g: big_int = big_gcd(&g1, &g2);
-    if (!is_text(&g, "4019988717840603673710821376")) { return 21; };
+    assert(is_text(&g, "4019988717840603673710821376"));
+}
+
+@@test
+def integer_square_root(): unit {
     let sq_in: big_int = big("10000000000000000000000000000000000000000") + big_from_uint(12345);
     let sq: big_int = big_sqrt(&sq_in);
-    if (!is_text(&sq, "100000000000000000000")) { return 22; };
-    let bytes: vector u8 = big_to_bytes(&p256);
-    if (length(bytes) != 33 || bytes[0] != 1) { return 23; };
+    assert(is_text(&sq, "100000000000000000000"));
+}
 
+@@test
+def bytes(): unit {
+    let two: big_int = big_from_uint(2);
+    let p256: big_int = big_pow(&two, 256);
+    let bytes: vector u8 = big_to_bytes(&p256);
+    assert(length(bytes) == 33);
+    assert(bytes[0] == 1);
+}
+
+@@test
+def division_corrects_its_quotient_guess(): unit {
     // Divisions whose first quotient guess is one too large, so the divisor
     // is added back.
     let x1: big_int = big("39614081257132168801066942462");
     let y1: big_int = big("9223372036854841343");
     let (q1, r1): (big_int, big_int) = big_div_rem(&x1, &y1);
-    if (!is_text(&q1, "4294967295") || !is_text(&r1, "9223090570468065277")) { return 29; };
+    assert(is_text(&q1, "4294967295"));
+    assert(is_text(&r1, "9223090570468065277"));
     let x2: big_int = big("170141183420855150493001878992821682176");
     let y2: big_int = big("39614081266355540842216685573");
     let (q2, r2b): (big_int, big_int) = big_div_rem(&x2, &y2);
-    if (!is_text(&q2, "4294967293") || !is_text(&r2b, "39614081266355540837921718287")) { return 30; };
+    assert(is_text(&q2, "4294967293"));
+    assert(is_text(&r2b, "39614081266355540837921718287"));
+}
 
+@@test
+def random_divisions_rebuild_the_dividend(): unit {
     let seed: mutable uint = 42;
     let n: mutable int = 0;
     while (n < 300) {
@@ -122,17 +167,16 @@ def main(): int {
         if (!big_is_zero(&y)) {
             let (dq, dr): (big_int, big_int) = big_div_rem(&x, &y);
             let rebuilt: big_int = dq * y + dr;
-            if (!(rebuilt == x)) { return 24; };
+            assert(rebuilt == x);
             let ar: big_int = big_abs(&dr);
             let ay: big_int = big_abs(&y);
-            if (big_cmp(&ar, &ay) >= 0) { return 25; };
-            if (!big_is_zero(&dr) && big_is_negative(&dr) != big_is_negative(&x)) { return 26; };
+            assert(big_cmp(&ar, &ay) < 0);
+            assert(!(!big_is_zero(&dr) && big_is_negative(&dr) != big_is_negative(&x)));
             let text: string = big_to_text(&x);
             match parse_big(&text) with
-            | option.some(v) -> { if (!(v == x)) { return 27; }; }
-            | option.none -> { return 28; };
+            | option.some(v) -> { assert(v == x); }
+            | option.none -> { assert(false); };
         };
         n := n + 1;
     }
-    return 0;
 }

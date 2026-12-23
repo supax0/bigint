@@ -1,0 +1,73 @@
+// bigint.big_integer converts from every built-in integer type and back
+// when the value fits: each type's minimum and maximum make the round trip,
+// one past either end answers none, a negative value has no unsigned form,
+// and the 128-bit limits print as their decimal values.
+import std.debug.assert;
+import bigint.big_integer;
+import std.text.compare;
+
+def b(text: string): big_int {
+    match parse_big(&text) with
+    | option.some(v) -> { return v; }
+    | option.none -> { return big_zero(); };
+}
+
+def is_text(v: &big_int, want: string): bool {
+    let got: string = big_to_text(v);
+    return texts_equal(&got, &want);
+}
+
+@@test
+def signed_types_round_trip(): unit {
+    // i8, i16, i32, i64.
+    match big_to_i8(&big_from_i8(-128 as i8)) with | option.some(v) -> { assert(v == (-128 as i8)); } | option.none -> { assert(false); };
+    match big_to_i8(&big_from_i8(127 as i8)) with | option.some(v) -> { assert(v == (127 as i8)); } | option.none -> { assert(false); };
+    match big_to_i8(&b("128")) with | option.some(_) -> { assert(false); } | option.none -> { };
+    match big_to_i8(&b("-129")) with | option.some(_) -> { assert(false); } | option.none -> { };
+    match big_to_i16(&big_from_i16(-32768 as i16)) with | option.some(v) -> { assert(v == (-32768 as i16)); } | option.none -> { assert(false); };
+    match big_to_i16(&b("32768")) with | option.some(_) -> { assert(false); } | option.none -> { };
+    match big_to_i32(&big_from_i32(2147483647 as i32)) with | option.some(v) -> { assert(v == (2147483647 as i32)); } | option.none -> { assert(false); };
+    match big_to_i32(&b("-2147483649")) with | option.some(_) -> { assert(false); } | option.none -> { };
+    let i64_min: big_int = big_from_i64((-9223372036854775807 - 1) as i64);
+    assert(is_text(&i64_min, "-9223372036854775808"));
+    match big_to_i64(&i64_min) with | option.some(v) -> { assert(v == ((-9223372036854775807 - 1) as i64)); } | option.none -> { assert(false); };
+    match big_to_i64(&b("9223372036854775808")) with | option.some(_) -> { assert(false); } | option.none -> { };
+}
+
+@@test
+def unsigned_types_round_trip(): unit {
+    // u8, u16, u32, u64.
+    match big_to_u8(&big_from_u8(255 as u8)) with | option.some(v) -> { assert(v == (255 as u8)); } | option.none -> { assert(false); };
+    match big_to_u8(&b("256")) with | option.some(_) -> { assert(false); } | option.none -> { };
+    match big_to_u8(&b("-1")) with | option.some(_) -> { assert(false); } | option.none -> { };
+    match big_to_u16(&big_from_u16(65535 as u16)) with | option.some(v) -> { assert(v == (65535 as u16)); } | option.none -> { assert(false); };
+    match big_to_u32(&big_from_u32(4294967295 as u32)) with | option.some(v) -> { assert(v == (4294967295 as u32)); } | option.none -> { assert(false); };
+    match big_to_u32(&b("4294967296")) with | option.some(_) -> { assert(false); } | option.none -> { };
+    let u64_max: big_int = big_from_u64(18446744073709551615 as u64);
+    assert(is_text(&u64_max, "18446744073709551615"));
+    match big_to_u64(&b("18446744073709551616")) with | option.some(_) -> { assert(false); } | option.none -> { };
+}
+
+@@test
+def wide_types_round_trip(): unit {
+    // i128 and u128.
+    let i128_min: big_int = b("-170141183460469231731687303715884105728");
+    let i128_max: big_int = b("170141183460469231731687303715884105727");
+    match big_to_i128(&i128_min) with
+    | option.some(v) -> { assert(is_text(&big_from_i128(v), "-170141183460469231731687303715884105728")); }
+    | option.none -> { assert(false); };
+    match big_to_i128(&i128_max) with
+    | option.some(v) -> { assert(is_text(&big_from_i128(v), "170141183460469231731687303715884105727")); }
+    | option.none -> { assert(false); };
+    match big_to_i128(&b("170141183460469231731687303715884105728")) with | option.some(_) -> { assert(false); } | option.none -> { };
+    match big_to_i128(&b("-170141183460469231731687303715884105729")) with | option.some(_) -> { assert(false); } | option.none -> { };
+    let u128_max: big_int = b("340282366920938463463374607431768211455");
+    match big_to_u128(&u128_max) with
+    | option.some(v) -> { assert(is_text(&big_from_u128(v), "340282366920938463463374607431768211455")); }
+    | option.none -> { assert(false); };
+    match big_to_u128(&b("340282366920938463463374607431768211456")) with | option.some(_) -> { assert(false); } | option.none -> { };
+    match big_to_u128(&b("-1")) with | option.some(_) -> { assert(false); } | option.none -> { };
+    match big_to_i128(&b("-12345678901234567890123")) with
+    | option.some(v) -> { assert(v == (-12345678901234567890123 as i128)); }
+    | option.none -> { assert(false); };
+}

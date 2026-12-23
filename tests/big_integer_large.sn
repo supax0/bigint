@@ -1,8 +1,3 @@
-// اختبار: تفاضلي
-// أهداف: arm64-darwin,x86_64-linux
-// خروج: 0
-// تفاضلي: نعم
-// نظير: tests/ar/math/big_integer_large.sn
 // bigint.big_integer on numbers of hundreds of limbs, where products take
 // Karatsuba's split and text is converted a chunk of digits at a time.
 // Pseudo-random products just below, at and above the threshold, balanced
@@ -11,6 +6,7 @@
 // (2^n - 1)(2^n + 1) = 2^2n - 1; 1000! has 2568 decimal digits, 249 of them
 // trailing zeros; and a 300-limb number survives text in bases 2, 7, 10, 16
 // and 36.
+import std.debug.assert;
 import bigint.big_integer;
 import std.text.compare;
 import std.text.from_bytes;
@@ -42,22 +38,39 @@ def check_product(a: &big_int, b: &big_int): bool {
     return big_cmp(&s2, &sum) == 0;
 }
 
-def main(): int {
+@@test
+def products_of_similar_size(): unit {
     let seed: mutable uint = 2024;
     let sizes: vector uint = [95, 96, 97, 150, 260];
     let k: mutable uint = 0;
     while (k < (length(sizes) as uint)) {
         let a: big_int = random_big(&mutable seed, sizes[k], k % 2 == 1);
         let b: big_int = random_big(&mutable seed, sizes[k] + k, false);
-        if (!check_product(&a, &b)) { return 1 + k as int; };
+        assert(check_product(&a, &b));
+        k := k + 1;
+    }
+}
+
+@@test
+def products_of_different_sizes(): unit {
+    let seed: mutable uint = 2024;
+    let sizes: vector uint = [95, 96, 97, 150, 260];
+    let k: mutable uint = 0;
+    while (k < (length(sizes) as uint)) {
+        let a: big_int = random_big(&mutable seed, sizes[k], k % 2 == 1);
+        let b: big_int = random_big(&mutable seed, sizes[k] + k, false);
+        assert(check_product(&a, &b));
         k := k + 1;
     }
     // Lopsided: 100 limbs by 370.
     let short: big_int = random_big(&mutable seed, 100, true);
     let long: big_int = random_big(&mutable seed, 370, true);
-    if (!check_product(&long, &short)) { return 10; };
-    if (!check_product(&short, &long)) { return 11; };
+    assert(check_product(&long, &short));
+    assert(check_product(&short, &long));
+}
 
+@@test
+def a_difference_of_squares(): unit {
     let one: big_int = big_from_int(1);
     let top: big_int = big_shl(&one, 10000);
     let below: big_int = big_sub(&top, &one);
@@ -65,8 +78,11 @@ def main(): int {
     let p: big_int = big_mul(&below, &above);
     let top2: big_int = big_shl(&one, 20000);
     let want: big_int = big_sub(&top2, &one);
-    if (big_cmp(&p, &want) != 0) { return 12; };
+    assert(big_cmp(&p, &want) == 0);
+}
 
+@@test
+def the_factorial_of_1000(): unit {
     let f: mutable big_int = big_from_int(1);
     let i: mutable int = 2;
     while (i <= 1000) {
@@ -76,11 +92,24 @@ def main(): int {
     }
     let text: string = big_to_text(&f);
     let digits: vector u8 = bytes_from_text(text);
-    if (length(digits) != 2568) { return 13; };
+    assert(length(digits) == 2568);
     let zeros: mutable uint = 0;
     let j: mutable uint = length(digits) as uint;
     while (j > 0 && digits[j - 1] == 48) { zeros := zeros + 1; j := j - 1; }
-    if (zeros != 249) { return 14; };
+    assert(zeros == 249);
+}
+
+@@test
+def text_in_every_kind_of_base(): unit {
+    let seed: mutable uint = 2024;
+    let sizes: vector uint = [95, 96, 97, 150, 260];
+    let k: mutable uint = 0;
+    while (k < (length(sizes) as uint)) {
+        let a: big_int = random_big(&mutable seed, sizes[k], k % 2 == 1);
+        let b: big_int = random_big(&mutable seed, sizes[k] + k, false);
+        assert(check_product(&a, &b));
+        k := k + 1;
+    }
 
     let n: big_int = random_big(&mutable seed, 300, true);
     let bases: vector uint = [2, 7, 10, 16, 36];
@@ -88,16 +117,19 @@ def main(): int {
     while (b < (length(bases) as uint)) {
         let t: string = big_to_text_radix(&n, bases[b]);
         match parse_big_radix(&t, bases[b]) with
-        | option.some(back) -> { if (big_cmp(&back, &n) != 0) { return 20 + b as int; }; }
-        | option.none -> { return 30 + b as int; };
+        | option.some(back) -> { assert(big_cmp(&back, &n) == 0); }
+        | option.none -> { assert(false); };
         b := b + 1;
     }
+}
+
+@@test
+def zero_digits_inside_a_number_are_kept(): unit {
     // A chunk of zero digits inside a number keeps its zeros.
     let ten: big_int = big_from_int(10);
     let e30: big_int = big_pow(&ten, 30);
     let e30_plus_7: big_int = big_add(&e30, &big_from_int(7));
     let t30: string = big_to_text(&e30_plus_7);
     let want30: string = "1000000000000000000000000000007";
-    if (!texts_equal(&t30, &want30)) { return 40; };
-    return 0;
+    assert(texts_equal(&t30, &want30));
 }
