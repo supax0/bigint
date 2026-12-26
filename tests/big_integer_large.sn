@@ -6,10 +6,10 @@
 // (2^n - 1)(2^n + 1) = 2^2n - 1; 1000! has 2568 decimal digits, 249 of them
 // trailing zeros; and a 300-limb number survives text in bases 2, 7, 10, 16
 // and 36.
-import std.debug.assert;
+import std.panicking;
 import bigint.big_integer;
-import std.text.compare;
-import std.text.from_bytes;
+import std.str.traits;
+import std.string.from_bytes;
 
 def random_big(seed: &mutable uint, limbs: uint, negative: bool): big_int {
     let bytes: mutable vector u8 = [];

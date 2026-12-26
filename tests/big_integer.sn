@@ -6,9 +6,9 @@
 // numbers of up to 12 limbs, each checked by q·b + r = a and |r| < |b|
 // (which exercises the steps of long division), and two divisions whose
 // first quotient guess must be corrected by adding the divisor back.
-import std.debug.assert;
+import std.panicking;
 import bigint.big_integer;
-import std.text.compare;
+import std.str.traits;
 
 def big(text: string): big_int {
     match parse_big(&text) with

@@ -6,11 +6,11 @@
 // x ^ x = 0, x | ~x = -1 and floor division by a power of two; and `<`,
 // `==`, `&`, `|`, `^`, `~`, `<<`, `>>`, hashing equal numbers alike and
 // `{}` formatting work on big_ints.
-import std.debug.assert;
+import std.panicking;
 import bigint.big_integer;
-import std.fmt.fmt;
-from std.hash.hasher import hash_with;
-from std.hash.random_state import RandomState;
+import std.fmt;
+from std.hash import hash_with;
+from std.hash.random import RandomState;
 
 def b(x: int): big_int { return big_from_int(x); }
 

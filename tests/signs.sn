@@ -1,8 +1,7 @@
 // Signs: the negation, the sign, and the remainder of a division truncated
 // toward zero. The expected values were computed with CPython integers.
-import std.debug.assert;
-import std.debug.location;
-import std.process.panic;
+import std.panicking;
+import std.panic.location;
 import bigint.big_integer;
 
 def big(text: string): big_int {

@@ -2,9 +2,9 @@
 // when the value fits: each type's minimum and maximum make the round trip,
 // one past either end answers none, a negative value has no unsigned form,
 // and the 128-bit limits print as their decimal values.
-import std.debug.assert;
+import std.panicking;
 import bigint.big_integer;
-import std.text.compare;
+import std.str.traits;
 
 def b(text: string): big_int {
     match parse_big(&text) with
